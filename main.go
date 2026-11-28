@@ -97,6 +97,18 @@ func main() {
 	if err != nil {
 		log.Fatal(err.Error())
 	}
+	// envconfig's required tag only rejects unset variables.
+	for _, field := range []struct{ name, value string }{
+		{"AUTHDOMAIN", cfg.AuthDomain},
+		{"POLICYAUD", cfg.PolicyAUD},
+		{"FORWARDHEADER", cfg.ForwardHeader},
+		{"FORWARDHOST", cfg.ForwardHost},
+		{"ADDR", cfg.ListenAddr},
+	} {
+		if strings.TrimSpace(field.value) == "" {
+			log.Fatalf("%s must not be empty", field.name)
+		}
+	}
 
 	var (
 		certsURL = fmt.Sprintf("%s/cdn-cgi/access/certs", cfg.AuthDomain)
@@ -110,7 +122,7 @@ func main() {
 	var staticHeaders = make([]string, 0)
 	if len(strings.TrimSpace(cfg.AdditionalHeaders)) > 0 {
 		staticHeaders = strings.Split(cfg.AdditionalHeaders, "|")
-		if len(staticHeaders) % 2 != 0 {
+		if len(staticHeaders)%2 != 0 {
 			log.Fatalf("Invalid config value for AdditionalHeaders: [%s]", cfg.AdditionalHeaders)
 		}
 	}
@@ -118,7 +130,7 @@ func main() {
 	director := func(req *http.Request) {
 		req.Header.Add("X-Forwarded-Host", req.Host)
 		req.Header.Add("X-Origin-Host", "cloudflare-access-proxy")
-		for i := 0; i < len(staticHeaders); i+=2 {
+		for i := 0; i < len(staticHeaders); i += 2 {
 			req.Header.Add(staticHeaders[i], staticHeaders[i+1])
 		}
 		// TODO: should we trust on the Schema of the original request?
